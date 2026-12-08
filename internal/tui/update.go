@@ -146,7 +146,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		case "ctrl+t":
 			//cycle model
-			m.chatProvider.CycleModel()
+			m.activeProvider().CycleModel()
 			return m, nil
 
 		case "ctrl+y":
@@ -159,17 +159,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		case "alt+0":
 			m.activePersona = "VanillaPersona"
-			m.chatProvider.SetPersona(llm.VanillaPersona)
+			m.activeProvider().SetPersona(llm.VanillaPersona)
 			return m, nil
 
 		case "alt+1":
 			m.activePersona = "Coding persona"
-			m.chatProvider.SetPersona(llm.CodingPersona)
+			m.activeProvider().SetPersona(llm.CodingPersona)
 			return m, nil
 
 		case "alt+2":
 			m.activePersona = "Investing persona"
-			m.chatProvider.SetPersona(llm.InvestingPersona)
+			m.activeProvider().SetPersona(llm.InvestingPersona)
 			return m, nil
 
 		case "esc":
@@ -334,7 +334,7 @@ func (m Model) updateChat(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 			cmd = waitForChunk(m.channel)
 			dbSave := saveMessageToDB(m.db, dbMessage)
-			m, llmCmd = m.startGominiStream(m.channel, userInput, m.chatProvider, llmHistory)
+			m, llmCmd = m.startGominiStream(m.channel, userInput, m.activeProvider(), llmHistory)
 			cmd = tea.Batch(cmd, dbSave, llmCmd, inputCmd, m.spinner.Tick)
 			contentChanged = true
 

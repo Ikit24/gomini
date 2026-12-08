@@ -10,11 +10,11 @@ import (
 
 type Server struct {
 	DB         *database.DB
-	AI         llm.ChatProvider
+	AI         []llm.ChatProvider
 	httpServer *http.Server
 }
 
-func NewServer(db *database.DB, ai llm.ChatProvider) *Server {
+func NewServer(db *database.DB, ai []llm.ChatProvider) *Server {
 	return &Server{
 		DB: db,
 		AI: ai,

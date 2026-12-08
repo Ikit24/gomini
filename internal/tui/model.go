@@ -22,14 +22,15 @@ type Model struct {
 	messages         []database.Message
 	pastSessions     []database.Session
 	filteredSessions []database.Session
+	providers     []llm.ChatProvider
 	selectedSession  uuid.UUID
 	messageInput     textarea.Model
 	browseInput      textinput.Model
 	db               *database.DB
-	chatProvider     llm.ChatProvider
 	cancel           context.CancelFunc
 	currentStream    string
 	channel          chan tea.Msg
+	providerIndex    int
 	terminalWidth    int
 	terminalHeight   int
 	viewport         viewport.Model
@@ -54,7 +55,11 @@ const (
 	StateBrowse
 )
 
-func InitialModel(db *database.DB, client llm.ChatProvider, userID uuid.UUID, sessions []database.Session) Model {
+func (m Model) activeProvider() llm.ChatProvider {
+	return m.providers[m.providerIndex]
+}
+
+func InitialModel(db *database.DB, providers []llm.ChatProvider, userID uuid.UUID, sessions []database.Session) Model {
 	s := spinner.New()
 	s.Spinner = spinner.Dot
 	s.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
@@ -69,7 +74,7 @@ func InitialModel(db *database.DB, client llm.ChatProvider, userID uuid.UUID, se
 	return Model{
 		messageInput:    ta,
 		db:              db,
-		chatProvider:    client,
+		providers:       providers,
 		channel:         ch,
 		currentUser:     userID,
 		selectedSession: uuid.Nil,

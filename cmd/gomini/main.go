@@ -37,12 +37,9 @@ func main() {
 	envPath := filepath.Join(appConfigDir, ".env")
 	_ = godotenv.Load(envPath)
 
-	var aiClient llm.ChatProvider
-
 	ctx := context.Background()
 
 	var fileFlag = flag.String("file", "", "path to a file to attach as a context")
-	var providerFlag = flag.String("provider", "gemini", "which LLM prvider to use (gemini or openai)")
 
 	flag.Parse()
 
@@ -56,25 +53,23 @@ func main() {
 	}
 
 	//Grab apikey, whether it came from the .env file or the system environment
-	if *providerFlag == "openai" {
-		apiKey := os.Getenv("OPENAI_API_KEY")
-		if apiKey == "" {
-			log.Fatal("OPENAI_API_KEY missing. Please set it in your environment or ~/.config/gomini/.env")
-		}
+	var providers []llm.ChatProvider
+	
+	if apiKey := os.Getenv("OPENAI_API_KEY"); apiKey != "" {
+		client := openai.NewClient(apiKey)
+		providers = append(providers, client)
+	}
 
-		aiClient = openai.NewClient(apiKey)
-
-	} else {
-		apiKey := os.Getenv("GEMINI_API_KEY")
-		if apiKey == "" {
-			log.Fatal("GEMINI_API_KEY missing. Please set it in your environment or ~/.config/gomini/.env")
-		}
-
-		var err error
-		aiClient, err = gemini.NewClient(ctx, apiKey, fileContent)
+	if apiKey := os.Getenv("GEMINI_API_KEY"); apiKey != "" {
+		client, err := gemini.NewClient(ctx, apiKey, fileContent)
 		if err != nil {
 			log.Fatal("couldn't initialize gemini client", err)
 		}
+		providers = append(providers, client)
+	}
+	
+	if len(providers) == 0 {
+		log.Fatal("couldn't initialize app")
 	}
 
 	dbPath := filepath.Join(appConfigDir, "gomini.db")
@@ -88,7 +83,7 @@ func main() {
 		log.Printf("warning: Failed to auto-purge empty messages from the database: %v", err)
 	}
 
-	servr := handlers.NewServer(db, aiClient)
+	servr := handlers.NewServer(db, providers)
 
 	user, err := db.GetUserByName("ati")
 	if err != nil {
@@ -119,7 +114,7 @@ func main() {
 	}()
 
 	p := tea.NewProgram(
-		tui.InitialModel(db, aiClient, user.ID, sessions),
+		tui.InitialModel(db, providers, user.ID, sessions),
 		tea.WithAltScreen(),
 	)
 	if _, err := p.Run(); err != nil {

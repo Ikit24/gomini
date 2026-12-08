@@ -67,7 +67,14 @@ func (s *Server) HandleCreateMessage(w http.ResponseWriter, r *http.Request) {
 		geminiMessages = append(geminiMessages, gMsg)
 	}
 
-	aiResponse, err := s.AI.GenerateChatResponse(r.Context(), geminiMessages, params.Content)
+	aiResponse, err := s.AI[0].GenerateChatResponse(r.Context(), geminiMessages, params.Content)
+
+	if len(s.AI) == 0 {
+		fmt.Printf("AI Client error: %v\n", err)
+		RespondWithError(w, http.StatusInternalServerError, "empty LLM provider")
+		return
+	}
+
 	if err != nil {
 		fmt.Printf("AI Client error: %v\n", err)
 		RespondWithError(w, http.StatusInternalServerError, "failed to get response from the LLM")

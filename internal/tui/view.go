@@ -175,7 +175,7 @@ func (m Model) viewChat() string {
 		Foreground(lipgloss.Color("#18ffa2"))
 
 	statusMsgText := statusStyle.Render(m.statusMessage)
-	combinedLeft := fmt.Sprintf("%s | %s", m.activePersona, m.chatProvider.CurrentModel())
+	combinedLeft := fmt.Sprintf("%s | %s", m.activePersona, m.activeProvider().CurrentModel())
 	combinedLeftText := personaStyle.Render(combinedLeft)
 
 	statusBar := lipgloss.JoinHorizontal(lipgloss.Top, combinedLeftText, statusMsgText)
