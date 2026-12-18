@@ -135,16 +135,37 @@ func NewClient(ctx context.Context, apiKey string, fileContent string) (*Client,
 	return client, nil
 }
 
-func processResponse(ch chan string, resp *genai.GenerateContentResponse) {
+func sendWithCtx(ctx context.Context, ch chan<- string, msg string) bool {
+	if msg == "" {
+		return true
+	}
+	select {
+	case <-ctx.Done():
+		return false
+	case ch <- msg:
+		return true
+	}
+}
+
+func processResponse(ch chan string, resp *genai.GenerateContentResponse, ctx context.Context) bool {
+	if resp == nil {
+		return true
+	}
 	if len(resp.Candidates) > 0 && resp.Candidates[0].Content != nil {
 		for _, part := range resp.Candidates[0].Content.Parts {
 			if part.Text != "" {
-				ch <- part.Text
+				if !sendWithCtx(ctx, ch, part.Text) {
+					return false
+				}
 			}
 		}
 	} else if len(resp.Candidates) > 0 && resp.Candidates[0].Content == nil {
-		ch <- fmt.Sprintf("%v", resp.Candidates[0].FinishReason)
+		reason := fmt.Sprintf("v%", resp.Candidates[0].FinishReason)
+		if reason != "" && reason != "FINISH_REASON_UNSPECIFIED" {
+			return sendWithCtx(ctx, ch, reason)
+		}
 	}
+	return true
 }
 
 func (c *Client) GenerateChatResponse(ctx context.Context, history []llm.Message, newPrompt string) (<-chan string, error) {
@@ -189,7 +210,9 @@ func (c *Client) GenerateChatResponse(ctx context.Context, history []llm.Message
 					}
 					break
 				}
-				processResponse(ch, resp)
+				if !processResponse(ch, resp, ctx) {
+					return
+				}
 			}
 
 			//whole response streamed successfully
@@ -210,12 +233,12 @@ func (c *Client) GenerateChatResponse(ctx context.Context, history []llm.Message
 					}
 				}
 			} else {
-				ch <- streamErr.Error()
+				sendWithCtx(ctx, ch, streamErr.Error())
 				return
 			}
 		}
 		if streamErr != nil {
-			ch <- streamErr.Error()
+			sendWithCtx(ctx, ch, streamErr.Error())
 		}
 	}()
 
