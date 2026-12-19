@@ -87,7 +87,7 @@ func (d *DB) PurgeEmptyMessages() error {
 	query := `Delete FROM messages WHERE TRIM(content) = ' ' OR content is NULL;`
 	_, err := d.db.Exec(query)
 	if err != nil {
-		return fmt.Errorf("failed to purge empty messages: w%", err)
+		return fmt.Errorf("failed to purge empty messages: %w", err)
 	}
 
 	return nil

@@ -158,10 +158,15 @@ func (c *Client) GenerateChatResponse(ctx context.Context, history []llm.Message
 				case <-ctx.Done():
 					return
 				case <-time.After(2 * time.Second):
+					var attemptErr string
 					if attempt+1 < len(order) {
-						fmt.Sprintf("falling back from %s to %s after error: %v", model, order[attempt+1], streamErr)
+						attemptErr = fmt.Sprintf("falling back from %s to %s after error: %v", model, order[attempt+1], streamErr)
 					} else {
-						fmt.Sprintf("out of fallback models, giving up after error: %v", streamErr)
+						attemptErr = fmt.Sprintf("out of fallback models, giving up after error: %v", streamErr)
+					}
+					if f, err := os.OpenFile("debug.log", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644); err == nil {
+						_, _ = f.WriteString(attemptErr)
+						_ = f.Close()
 					}
 				}
 			} else {
